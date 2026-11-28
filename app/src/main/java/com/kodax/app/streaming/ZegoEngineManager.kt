@@ -289,8 +289,8 @@ class ZegoEngineManager(
             val screenConfig = ZegoScreenCaptureConfig().apply {
                 captureVideo = true
                 captureAudio = isCaptureAudioEnabled
-                audioParam.sampleRate = ZegoAudioSampleRate.ZEGO_AUDIO_SAMPLE_RATE_44K
-                audioParam.channel = ZegoAudioChannel.STEREO
+                audioParam?.sampleRate = ZegoAudioSampleRate.ZEGO_AUDIO_SAMPLE_RATE_44K
+                audioParam?.channel = ZegoAudioChannel.STEREO
             }
 
             val zegoUser = ZegoUser(userId, username)
@@ -327,8 +327,8 @@ class ZegoEngineManager(
         val screenConfig = ZegoScreenCaptureConfig().apply {
             captureVideo = true
             captureAudio = allowCapture
-            audioParam.sampleRate = ZegoAudioSampleRate.ZEGO_AUDIO_SAMPLE_RATE_44K
-            audioParam.channel = ZegoAudioChannel.STEREO
+            audioParam?.sampleRate = ZegoAudioSampleRate.ZEGO_AUDIO_SAMPLE_RATE_44K
+            audioParam?.channel = ZegoAudioChannel.STEREO
         }
         engine.updateScreenCaptureConfig(screenConfig)
     }
