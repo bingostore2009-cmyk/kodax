@@ -173,15 +173,15 @@ class ZegoEngineManager(
             }
         }
 
-        override fun onMobileScreenCaptureStart() {
-            super.onMobileScreenCaptureStart()
+        override fun onScreenCaptureStart() {
+            super.onScreenCaptureStart()
             _screenEvents.tryEmit(ZegoScreenEvent.ScreenCaptureStarted)
         }
 
-        override fun onMobileScreenCaptureExceptionOccurred(
+        override fun onScreenCaptureExceptionOccurred(
             exceptionType: ZegoScreenCaptureExceptionType?
         ) {
-            super.onMobileScreenCaptureExceptionOccurred(exceptionType)
+            super.onScreenCaptureExceptionOccurred(exceptionType)
             Log.w(TAG, "Screen capture exception: $exceptionType")
             val name = exceptionType?.name?.lowercase() ?: ""
             when {
