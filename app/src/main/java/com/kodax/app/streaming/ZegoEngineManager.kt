@@ -283,7 +283,7 @@ class ZegoEngineManager(
             val mixConfig = ZegoAudioSourceMixConfig().apply {
                 enableMixScreenCapture = isCaptureAudioEnabled
             }
-            engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig, ZegoPublishChannel.MAIN)
+            engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig)
             engine.muteMicrophone(micMuted)
 
             val screenConfig = ZegoScreenCaptureConfig().apply {
@@ -322,7 +322,7 @@ class ZegoEngineManager(
         val mixConfig = ZegoAudioSourceMixConfig().apply {
             enableMixScreenCapture = allowCapture
         }
-        engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig, ZegoPublishChannel.MAIN)
+        engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig)
 
         val screenConfig = ZegoScreenCaptureConfig().apply {
             captureVideo = true
@@ -339,7 +339,7 @@ class ZegoEngineManager(
             val mixConfig = ZegoAudioSourceMixConfig().apply {
                 enableMixScreenCapture = false
             }
-            engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig, ZegoPublishChannel.MAIN)
+            engine.setAudioSource(ZegoAudioSourceType.MICROPHONE, mixConfig)
             val screenConfig = ZegoScreenCaptureConfig().apply {
                 captureVideo = true
                 captureAudio = false
