@@ -8,7 +8,6 @@ coverage/
 !.env.example
 .gradle/
 app/build/
-app/google-services.json
 local.properties
 functions/node_modules/
 functions/lib/
