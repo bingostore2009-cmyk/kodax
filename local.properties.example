@@ -1,0 +1,7 @@
+# Copy to local.properties (ignored by git) and fill in your Android SDK path and ZEGOCLOUD App ID.
+# NEVER put ZEGO_SERVER_SECRET or AppSign inside local.properties or the Android APK.
+# sdk.dir=/path/to/Android/Sdk
+
+ZEGO_APP_ID=0
+FIREBASE_DATABASE_ID=ai-studio-553d8b7e-9119-42e5-bafd-da1f5183612e
+FIREBASE_FUNCTIONS_REGION=europe-west2

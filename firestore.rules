@@ -1,0 +1,456 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 24 && name.matches('^[a-zA-Z0-9_]+$');
+    }
+
+    function isValidUsernameLower(name) {
+      return name is string && name.size() >= 3 && name.size() <= 24 && name.matches('^[a-z0-9_]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthorizedStreamer() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAuthorizedStreamer == true;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'usernameLower', 'bio', 'avatarUrl',
+          'isAuthorizedStreamer', 'isOnline', 'followerCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'usernameLower', 'bio', 'avatarUrl',
+          'isAuthorizedStreamer', 'isOnline', 'followerCount', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidUsername(data.username)
+        && isValidUsernameLower(data.usernameLower)
+        && data.usernameLower == data.username.lower()
+        && data.bio is string && data.bio.size() <= 200
+        && data.avatarUrl is string && data.avatarUrl.size() <= 512
+        && data.isAuthorizedStreamer is bool
+        && data.isOnline is bool
+        && data.followerCount is int && data.followerCount >= 0 && data.followerCount <= 100000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'pushNotificationsEnabled', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'fcmToken', 'pushNotificationsEnabled', 'updatedAt'])
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512))
+        && data.pushNotificationsEnabled is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && data.username.lower() == usernameLower
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLiveStream(data, streamId) {
+      return data.keys().hasAll([
+          'id', 'streamerId', 'streamerUsername', 'streamerAvatarUrl',
+          'title', 'gameCategory', 'roomId', 'zegoStreamId',
+          'status', 'viewerCount', 'likeCount', 'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'streamerId', 'streamerUsername', 'streamerAvatarUrl',
+          'title', 'gameCategory', 'roomId', 'zegoStreamId',
+          'status', 'viewerCount', 'likeCount', 'startedAt', 'endedAt', 'updatedAt'
+        ])
+        && data.id == streamId
+        && isValidId(data.streamerId)
+        && isValidUsername(data.streamerUsername)
+        && data.streamerAvatarUrl is string && data.streamerAvatarUrl.size() <= 512
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.gameCategory is string && data.gameCategory.size() >= 1 && data.gameCategory.size() <= 48
+        && isValidId(data.roomId)
+        && isValidId(data.zegoStreamId)
+        && data.status in ['live', 'ended']
+        && data.viewerCount is int && data.viewerCount >= 0 && data.viewerCount <= 10000000
+        && data.likeCount is int && data.likeCount >= 0 && data.likeCount <= 100000000
+        && data.startedAt is timestamp
+        && (!('endedAt' in data) || data.endedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStreamComment(data, streamId, commentId) {
+      return data.keys().hasAll([
+          'id', 'streamId', 'authorId', 'authorUsername', 'authorAvatarUrl', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'streamId', 'authorId', 'authorUsername', 'authorAvatarUrl', 'text', 'createdAt'
+        ])
+        && data.id == commentId
+        && data.streamId == streamId
+        && data.authorId == request.auth.uid
+        && isValidUsername(data.authorUsername)
+        && data.authorAvatarUrl is string && data.authorAvatarUrl.size() <= 512
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStreamViewer(data, viewerRecordId) {
+      return data.keys().hasAll([
+          'id', 'streamId', 'viewerId', 'username', 'active', 'joinedAt', 'lastHeartbeatAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'streamId', 'viewerId', 'username', 'active', 'joinedAt', 'lastHeartbeatAt'
+        ])
+        && data.id == viewerRecordId
+        && isValidId(data.streamId)
+        && data.viewerId == request.auth.uid
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 32
+        && data.active is bool
+        && data.joinedAt is timestamp
+        && data.lastHeartbeatAt is timestamp;
+    }
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+          'id', 'participantIds', 'participantUsernames', 'participantAvatars',
+          'lastMessageText', 'lastSenderId', 'unreadCounts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'participantIds', 'participantUsernames', 'participantAvatars',
+          'lastMessageText', 'lastSenderId', 'unreadCounts', 'createdAt', 'updatedAt'
+        ])
+        && data.id == conversationId
+        && data.participantIds is list
+        && data.participantIds.size() == 2
+        && data.participantIds[0] is string && data.participantIds[0].size() <= 128
+        && data.participantIds[1] is string && data.participantIds[1].size() <= 128
+        && data.participantIds[0] != data.participantIds[1]
+        && data.participantUsernames is map
+        && data.participantAvatars is map
+        && data.lastMessageText is string && data.lastMessageText.size() <= 500
+        && data.lastSenderId is string && data.lastSenderId.size() <= 128
+        && data.unreadCounts is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDirectMessage(data, messageId) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'senderId', 'recipientId', 'text', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'senderId', 'recipientId', 'text', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.id == messageId
+        && isValidId(data.conversationId)
+        && isValidId(data.senderId)
+        && isValidId(data.recipientId)
+        && data.senderId != data.recipientId
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppNotification(data, notificationId) {
+      return data.keys().hasAll([
+          'id', 'recipientId', 'senderId', 'type', 'title', 'body', 'referenceId', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientId', 'senderId', 'type', 'title', 'body', 'referenceId', 'read', 'createdAt', 'updatedAt'
+        ])
+        && data.id == notificationId
+        && isValidId(data.recipientId)
+        && isValidId(data.senderId)
+        && data.type in ['message', 'stream_live', 'system']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 300
+        && data.referenceId is string && data.referenceId.size() <= 128
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Public User Profiles (zero PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().isAuthorizedStreamer == false
+        && incoming().followerCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower));
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().isAuthorizedStreamer == existing().isAuthorizedStreamer
+        && incoming().followerCount == existing().followerCount
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit profile / bio / avatar / online presence
+          incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'avatarUrl', 'isOnline', 'updatedAt'])
+          ||
+          // Action: Change username atomically with /usernames claim
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['username', 'usernameLower', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
+          )
+        );
+
+      allow delete: if false;
+
+      // 1b. Owner-only Private PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && docId == 'info' && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && docId == 'info' && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fcmToken', 'pushNotificationsEnabled', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // 2. Unique Username Claims
+    match /usernames/{usernameLower} {
+      allow get: if isValidUsernameLower(usernameLower);
+      allow list: if false;
+      allow create: if isValidUsernameLower(usernameLower)
+        && isSignedIn()
+        && isValidUsernameClaim(incoming(), usernameLower)
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/usernames/$(usernameLower));
+      allow update: if false;
+      allow delete: if isValidUsernameLower(usernameLower)
+        && isSignedIn()
+        && existing().uid == request.auth.uid;
+    }
+
+    // 3. Live Streams (Guest-readable for discovery & watching; authorized streamers only for publishing)
+    match /streams/{streamId} {
+      allow get: if isValidId(streamId);
+      allow list: if true;
+
+      allow create: if isValidId(streamId)
+        && isSignedIn()
+        && isValidLiveStream(incoming(), streamId)
+        && incoming().streamerId == request.auth.uid
+        && incoming().status == 'live'
+        && incoming().viewerCount == 0
+        && incoming().likeCount == 0
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time
+        && !('endedAt' in incoming())
+        && isAuthorizedStreamer();
+
+      allow update: if isValidId(streamId)
+        && isSignedIn()
+        && isValidLiveStream(incoming(), streamId)
+        && existing().status == 'live'
+        && incoming().id == existing().id
+        && incoming().streamerId == existing().streamerId
+        && incoming().roomId == existing().roomId
+        && incoming().zegoStreamId == existing().zegoStreamId
+        && incoming().startedAt == existing().startedAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Streamer updates metadata or ends stream
+          (
+            existing().streamerId == request.auth.uid
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'gameCategory', 'updatedAt'])
+              ||
+              (
+                incoming().status == 'ended'
+                && ('endedAt' in incoming())
+                && incoming().endedAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'updatedAt'])
+              )
+            )
+          )
+          ||
+          // Action: Authenticated viewer sends a like (+1 only)
+          (
+            incoming().likeCount == existing().likeCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
+          )
+          ||
+          // Action: Authenticated viewer joins/leaves (+/- 1 viewerCount)
+          (
+            (incoming().viewerCount == existing().viewerCount + 1 || incoming().viewerCount == existing().viewerCount - 1)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['viewerCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // 3b. Stream Live Comments
+      match /comments/{commentId} {
+        allow get: if isValidId(streamId) && isValidId(commentId);
+        allow list: if true;
+        allow create: if isValidId(streamId) && isValidId(commentId)
+          && isSignedIn()
+          && isValidStreamComment(incoming(), streamId, commentId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/streams/$(streamId))
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.status == 'live';
+        allow update, delete: if false;
+      }
+    }
+
+    // 4. Stream Viewers
+    match /stream_viewers/{viewerRecordId} {
+      allow get: if isValidId(viewerRecordId) && isSignedIn() && existing().viewerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.viewerId == request.auth.uid;
+      allow create: if isValidId(viewerRecordId)
+        && isSignedIn()
+        && isValidStreamViewer(incoming(), viewerRecordId)
+        && incoming().joinedAt == request.time
+        && incoming().lastHeartbeatAt == request.time
+        && exists(/databases/$(database)/documents/streams/$(incoming().streamId));
+      allow update: if isValidId(viewerRecordId)
+        && isSignedIn()
+        && existing().viewerId == request.auth.uid
+        && isValidStreamViewer(incoming(), viewerRecordId)
+        && incoming().id == existing().id
+        && incoming().streamId == existing().streamId
+        && incoming().viewerId == existing().viewerId
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().lastHeartbeatAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'lastHeartbeatAt']);
+      allow delete: if isValidId(viewerRecordId) && isSignedIn() && existing().viewerId == request.auth.uid;
+    }
+
+    // 5. Private 1-to-1 Conversations
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && (request.auth.uid in existing().participantIds);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participantIds);
+      allow create: if isValidId(conversationId)
+        && isSignedIn()
+        && isValidConversation(incoming(), conversationId)
+        && (request.auth.uid in incoming().participantIds)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(conversationId)
+        && isSignedIn()
+        && (request.auth.uid in existing().participantIds)
+        && isValidConversation(incoming(), conversationId)
+        && incoming().id == existing().id
+        && incoming().participantIds == existing().participantIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastSenderId', 'unreadCounts', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['unreadCounts', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 6. Private 1-to-1 Messages
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn()
+        && (existing().senderId == request.auth.uid || existing().recipientId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid);
+      allow create: if isValidId(messageId)
+        && isSignedIn()
+        && isValidDirectMessage(incoming(), messageId)
+        && incoming().senderId == request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/conversations/$(incoming().conversationId))
+        && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds)
+        && (incoming().recipientId in get(/databases/$(database)/documents/conversations/$(incoming().conversationId)).data.participantIds);
+      allow update: if isValidId(messageId)
+        && isSignedIn()
+        && existing().recipientId == request.auth.uid
+        && isValidDirectMessage(incoming(), messageId)
+        && incoming().id == existing().id
+        && incoming().conversationId == existing().conversationId
+        && incoming().senderId == existing().senderId
+        && incoming().recipientId == existing().recipientId
+        && incoming().text == existing().text
+        && incoming().createdAt == existing().createdAt
+        && incoming().read == true
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 7. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidAppNotification(incoming(), notificationId)
+        && incoming().senderId == request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isSignedIn()
+        && existing().recipientId == request.auth.uid
+        && isValidAppNotification(incoming(), notificationId)
+        && incoming().id == existing().id
+        && incoming().recipientId == existing().recipientId
+        && incoming().senderId == existing().senderId
+        && incoming().type == existing().type
+        && incoming().title == existing().title
+        && incoming().body == existing().body
+        && incoming().referenceId == existing().referenceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().read == true
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

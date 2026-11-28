@@ -1,0 +1,24 @@
+{
+  "_comment": "Replace this file by downloading google-services.json for Android package com.kodax.app from Firebase Console project neat-plateau-mkpm1 and saving it as app/google-services.json.",
+  "project_info": {
+    "project_number": "443950435922",
+    "project_id": "neat-plateau-mkpm1",
+    "storage_bucket": "neat-plateau-mkpm1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:443950435922:android:REPLACE_WITH_ANDROID_APP_ID",
+        "android_client_info": {
+          "package_name": "com.kodax.app"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "REPLACE_WITH_ANDROID_API_KEY"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}

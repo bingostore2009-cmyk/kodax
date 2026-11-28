@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KODAX</string>
+    <string name="broadcast_channel_name">KODAX Live Broadcast</string>
+    <string name="broadcast_channel_description">Persistent status controls while streaming your game screen live.</string>
+</resources>

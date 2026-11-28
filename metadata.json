@@ -1,0 +1,6 @@
+{
+  "name": "KODAX",
+  "description": "Production native Android gaming live-streaming social platform built with Kotlin, Jetpack Compose, Firebase, and ZEGOCLOUD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
