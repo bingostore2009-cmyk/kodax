@@ -119,8 +119,7 @@ fun ChatListScreen(
                 actionLabel = "SIGN IN / REGISTER",
                 onAction = onOpenAuth
             )
-            return
-        }
+        } else {
 
         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
             KodaxTextField(
@@ -229,6 +228,7 @@ fun ChatListScreen(
                     }
                 }
             }
+        }
         }
     }
 }

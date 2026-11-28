@@ -34,14 +34,10 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
           APP_ID_VALUE="${ZEGO_APP_ID:-0}"
-          cat <<EOF > local.properties
-          ZEGO_APP_ID=${APP_ID_VALUE}
-          FIREBASE_DATABASE_ID=ai-studio-553d8b7e-9119-42e5-bafd-da1f5183612e
-          FIREBASE_FUNCTIONS_REGION=europe-west2
-          EOF
+          printf 'ZEGO_APP_ID=%s\nFIREBASE_DATABASE_ID=ai-studio-553d8b7e-9119-42e5-bafd-da1f5183612e\nFIREBASE_FUNCTIONS_REGION=europe-west2\n' "$APP_ID_VALUE" > local.properties
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload KODAX APK
         uses: actions/upload-artifact@v4

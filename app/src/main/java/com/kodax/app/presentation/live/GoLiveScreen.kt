@@ -160,8 +160,7 @@ fun GoLiveScreen(
                     }
                 }
             }
-            return@Column
-        }
+        } else {
 
         val combinedError = state.localError ?: broadcast.errorMessage
         if (combinedError != null) {
@@ -403,6 +402,7 @@ fun GoLiveScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(36.dp))
+        }
         }
     }
 }

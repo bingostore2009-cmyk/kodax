@@ -118,11 +118,10 @@ fun ProfileScreen(
                 icon = Icons.Outlined.Person,
                 title = "Not signed in",
                 subtitle = "Create a unique KODAX @handle to customize your profile, chat 1-to-1, and interact in live streams.",
-                actionLabel = "SIGN IN / SIGN UP",
+                actionLabel = "SIGN IN / REGISTER",
                 onAction = onOpenAuth
             )
-            return@Column
-        }
+        } else {
 
         state.errorMessage?.let { err ->
             Spacer(Modifier.height(10.dp))
@@ -282,6 +281,7 @@ fun ProfileScreen(
         )
 
         Spacer(Modifier.height(104.dp))
+        }
     }
 }
 

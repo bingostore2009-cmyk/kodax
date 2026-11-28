@@ -183,10 +183,14 @@ class ZegoEngineManager(
         ) {
             super.onMobileScreenCaptureExceptionOccurred(exceptionType)
             Log.w(TAG, "Screen capture exception: $exceptionType")
-            when (exceptionType) {
-                ZegoScreenCaptureExceptionType.AudioNotSupported,
-                ZegoScreenCaptureExceptionType.AudioCreateFailed,
-                ZegoScreenCaptureExceptionType.AudioDeviceException -> {
+            val name = exceptionType?.name?.lowercase() ?: ""
+            when {
+                name.contains("audionotsupported") ||
+                name.contains("audio_not_supported") ||
+                name.contains("audiocreatefailed") ||
+                name.contains("audio_create_failed") ||
+                name.contains("audiodeviceexception") ||
+                name.contains("audio_device_exception") -> {
                     // Respect titles with ALLOW_CAPTURE_BY_NONE or OS audio capture denial without killing video + mic
                     isCaptureAudioEnabled = false
                     updateScreenAudioFallback()
@@ -196,24 +200,23 @@ class ZegoEngineManager(
                         )
                     )
                 }
-                ZegoScreenCaptureExceptionType.MediaProjectionPermissionDenied -> {
+                name.contains("mediaprojection") ||
+                name.contains("media_projection") ||
+                name.contains("permission") -> {
                     _screenEvents.tryEmit(
                         ZegoScreenEvent.ScreenCaptureTerminated("Screen capture permission was denied or revoked.")
                     )
                 }
-                ZegoScreenCaptureExceptionType.ForegroundServiceFailed -> {
+                name.contains("foreground") -> {
                     _screenEvents.tryEmit(
                         ZegoScreenEvent.ScreenCaptureTerminated("Foreground broadcast service failed to start.")
                     )
                 }
-                ZegoScreenCaptureExceptionType.SystemError,
-                ZegoScreenCaptureExceptionType.Unknown,
-                null -> {
+                else -> {
                     _screenEvents.tryEmit(
                         ZegoScreenEvent.ScreenCaptureTerminated("Screen capture was interrupted by the system.")
                     )
                 }
-                else -> Unit
             }
         }
     }
